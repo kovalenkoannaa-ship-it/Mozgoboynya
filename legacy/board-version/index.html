@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мозгобойня</title>
+<meta name="claude:search" content="Командная игра-викторина «Мозгобойня» с игровым полем: семь тем по три вопроса стоимостью 1, 2 и 3 балла. Ведущий открывает клетку, команды отвечают на скорость, баллы считаются автоматически. Есть таймер, картинки, видеовопрос с мультфильмом, правила и запасные вопросы. Похоже на «Свою игру» и квиз.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c2185b,#3a0a22);--deep:light-dark(#22103a,#140a22);--ink:#fff;--acc:#c6ff3d;--cell:light-dark(#22103a,#24123c);--used:light-dark(#8e1445,#2a0d1c);--card:light-dark(#fff,#1d1030);--cardink:light-dark(#22103a,#f3eefc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.disp{font-family:Unbounded,Manrope,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:800}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid #0000;padding:0 12px;background:#fff;color:#22103a}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding-block:12px 4px}
+header h1{font-size:clamp(32px,6vw,52px);font-weight:900}
+header h1 span{color:var(--acc)}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+.ghost{background:#ffffff22;color:#fff}.ghost:hover{background:#ffffff38}
+.lime{background:var(--acc);color:#22103a}
+.dark{background:var(--deep);color:#fff}
+
+/* scoreboard */
+#score{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.team{flex:1 1 150px;background:var(--deep);border-radius:16px;padding:10px 14px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.team b{font-family:Unbounded;font-size:28px;color:var(--acc)}
+.team .nm{font-weight:800;flex:1;overflow-wrap:break-word}
+.team .adj{display:flex;gap:4px}.team .adj button{min-height:36px;min-width:36px;padding:0;background:#ffffff1a;color:#fff}
+.team.lead{box-shadow:inset 0 0 0 3px var(--acc)}
+
+/* board */
+#board{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:8px}
+.th{background:var(--deep);border-radius:14px;padding:12px 14px;display:flex;align-items:center;font-family:Unbounded;font-weight:700;font-size:clamp(13px,1.8vw,20px)}
+.cell{position:relative;background:var(--cell);color:var(--acc);border-radius:14px;min-height:clamp(64px,10vh,96px);font-family:Unbounded;font-weight:900;font-size:clamp(28px,5vw,48px);transition:transform .15s}
+.cell:hover{transform:scale(1.04)}
+.cell small{position:absolute;top:6px;left:10px;font:600 12px Manrope;color:#ffffffa0}
+.cell.media::after{content:attr(data-k);position:absolute;bottom:6px;right:10px;font:700 12px Manrope;color:#ffffffb0}
+.cell.used{background:var(--used);color:#ffffff70;font-size:13px;font-family:Manrope;font-weight:800;transform:none}
+.cell.used small{color:#ffffff60}
+@media(max-width:600px){.team{flex-basis:100%;padding:6px 12px}.team b{font-size:22px}.cell small,.cell.media::after{font-size:10px;top:3px;left:6px}.cell.media::after{display:none}#board{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,.7fr));gap:5px}.th{padding:8px;font-size:12px}.cell{font-size:26px;min-height:58px}}
+
+/* modal */
+dialog{border:0;padding:0;background:transparent;max-width:min(1000px,96vw);width:100%;color:var(--cardink)}
+dialog::backdrop{background:#140a22e6}
+.q{background:var(--card);border-radius:22px;padding:clamp(18px,3vw,34px);display:grid;gap:16px}
+.qhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.tag{background:var(--bg);color:#fff;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px}
+.qtext{font-size:clamp(19px,2.4vw,27px);line-height:1.35;font-weight:600}
+.media-box{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.media-box img{max-height:46vh;max-width:100%;border-radius:12px;display:block}
+.media-box video{width:100%;max-height:56vh;border-radius:12px;background:#000}
+.ph{position:relative}
+.ph i{position:absolute;background:#c2185b;border-radius:40%;display:grid;place-items:center;color:#fff;font:900 clamp(28px,5vw,54px) Unbounded;font-style:normal;transition:opacity .4s}
+.shown .ph i{opacity:0}
+.ans{display:none;background:var(--acc);color:#22103a;border-radius:16px;padding:14px 18px}
+.ans h3{font-size:clamp(20px,2.6vw,30px)}
+.ans p{margin:8px 0 0}
+.shown .ans{display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.timer{font:900 clamp(30px,4vw,44px) Unbounded;color:var(--bg);min-width:3ch;font-variant-numeric:tabular-nums}
+.timer.low{color:#e00}
+.award button{background:var(--deep);color:#fff}
+.award button.none{background:#8884}
+.award .lbl{font-weight:800;margin-right:4px}
+
+.panel{background:var(--card);color:var(--cardink);border-radius:22px;padding:clamp(18px,3vw,34px)}
+.panel h2{font-size:clamp(26px,4vw,40px);margin-bottom:14px}
+.panel ol{padding-left:22px;margin:0}.panel li{margin:8px 0}
+.panel .res{border-top:1px solid #8884;padding:10px 0}
+#setup .teams{display:grid;gap:8px;margin:12px 0}
+#setup .teams div{display:flex;gap:8px}#setup .teams input{flex:1}
+.hint{opacity:.75;font-size:14px}
+.win{font-size:clamp(32px,6vw,60px);color:var(--acc)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Мозго<span>бойня</span></h1>
+    <nav>
+      <button class="ghost" id="bRules">Правила</button>
+      <button class="ghost" id="bReserve">Запасные вопросы</button>
+      <button class="ghost" id="bTeams">Команды</button>
+      <button class="ghost" id="bNew">Новая игра</button>
+    </nav>
+  </header>
+  <div id="score"></div>
+  <main id="board" aria-label="Игровое поле"></main>
+  <p class="hint">Выберите тему и стоимость — откроется вопрос. В окне вопроса: пробел — таймер, Esc — закрыть.</p>
+</div>
+
+<dialog id="dq"><div class="q" id="qbox"></div></dialog>
+
+<dialog id="dsetup"><div class="panel" id="setup">
+  <h2>Команды</h2>
+  <p>От 2 до 6 команд. Названия можно поменять в любой момент — очки сохранятся.</p>
+  <div class="teams" id="tlist"></div>
+  <div class="row"><button class="dark" id="tAdd">+ Команда</button><button class="lime" id="tOk">Играем!</button></div>
+</div></dialog>
+
+<dialog id="drules"><div class="panel">
+  <h2>Правила</h2>
+  <ol>
+    <li><b>Команды.</b> Играют 2–6 команд по 2–6 человек. У каждой — название и капитан.</li>
+    <li><b>Поле.</b> 7 тем, в каждой 3 вопроса стоимостью <b>1, 2 и 3</b> балла. Чем дороже — тем сложнее.</li>
+    <li><b>Ход.</b> Первую команду выбирает жребий. Она называет тему и стоимость: «Русский язык за 3». Ведущий открывает окошко и читает вопрос вслух.</li>
+    <li><b>Кто первый — тот и отвечает.</b> На размышление 30 секунд (вопросы за 3 балла — 60). Команда, которая первой подняла руку или нажала звонок, даёт ответ. Отвечает капитан или игрок, которого он назвал. Первое произнесённое слово — и есть ответ.</li>
+    <li><b>Верно</b> — команда забирает баллы клетки и выбирает следующий вопрос.</li>
+    <li><b>Неверно</b> — право ответа переходит к остальным командам, каждая отвечает на вопрос не больше одного раза. Штрафов нет.</li>
+    <li><b>Никто не угадал</b> — ведущий называет ответ, клетка закрывается, следующий вопрос выбирает та же команда.</li>
+    <li><b>Честная игра.</b> Телефоны и подсказки из зала запрещены. Спорит с ведущим только капитан и только после ответа. Слово ведущего — окончательное.</li>
+    <li><b>Победа.</b> Когда закрыты все клетки, побеждает команда с наибольшим числом баллов. При ничьей — перестрелка запасным вопросом: кто первый ответил верно, тот и победил.</li>
+  </ol>
+  <p class="hint">Ведущему: кнопки «+1/−1» у команды поправляют счёт вручную. Игра сохраняется в этом браузере.</p>
+  <div class="row"><button class="lime" data-close>Понятно</button></div>
+</div></dialog>
+
+<dialog id="dres"><div class="panel">
+  <h2>Запасные вопросы</h2>
+  <p class="hint">Для замены, перестрелки при ничьей или если вопрос уже знают. Ответ скрыт — нажмите на вопрос.</p>
+  <div id="reslist"></div>
+  <div class="row" style="margin-top:12px"><button class="lime" data-close>Закрыть</button></div>
+</div></dialog>
+
+<dialog id="dend"><div class="panel" id="endbox"></div></dialog>
+
+<script>
+{
+const M='media/';
+const THEMES=[
+ {name:'Русский язык',qs:[
+  {q:'Сколько букв в русском алфавите? И назовите две буквы, которые сами по себе не обозначают никакого звука.',a:'33 буквы; Ъ и Ь',n:'Твёрдый и мягкий знаки звуков не дают — они только разделяют или смягчают.'},
+  {q:'В русском языке есть слово, в котором подряд стоят ТРИ буквы «е». Оно описывает, например, жирафа. Назовите это слово.',a:'Длинношеее (животное)',n:'Длинн-о-ше-ее: корень «ше(я)» плюс окончание «-ее».'},
+  {q:'«А роза упала на лапу Азора», «шалаш», «казак», «потоп». Их можно читать слева направо и справа налево — получится одно и то же. Как называются такие слова и фразы?',a:'Палиндромы',n:'Фразу про розу и Азора придумал поэт Афанасий Фет.'}]},
+ {name:'English',sub:'вопросы Елены Александровны',qs:[
+  {q:'Какое английское слово считается одним из самых распространённых в мире и понятно без перевода на десятках языков?',a:'OK'},
+  {q:'Какое английское выражение буквально переводится как «кусок пирога», а в разговорной речи означает «проще простого»?',a:'A piece of cake'},
+  {q:'Переведите слово «magazine» без подсказок. Это магазин?',a:'Нет! Это журнал',n:'Ещё — обойма или склад боеприпасов. А магазин по-английски — shop или store.'}]},
+ {name:'Кино и картинки',qs:[
+  {q:'Ответьте словом из 7 букв: какой тип людей проиллюстрирован?',a:'Душнила',n:'Так называют нудного человека. На картинке открывается окно — отсылка к фразе «Откройте окно, слишком душно!».',img:['dushnila.jpg'],k:'картинка'},
+  {q:'Название какой планеты зашифровано на этих снимках?',a:'Меркурий',n:'Присмотритесь: реки, ледники и острова складываются в буквы. Шифровка сделана сервисом, который использует космическую съёмку Земли.',img:['merkuriy.jpg'],k:'картинка'},
+  {q:'Отрывок из экранизации какой повести вы сейчас увидите?',a:'«Ночь перед Рождеством» (Н. В. Гоголь)',n:'Одна из центральных фигур повести — чёрт. В отрывке авторы мультфильма показали, как могли бы «ожить» церковные картины кузнеца Вакулы, где он рисовал чёрта в аду.',video:'multik.mp4',k:'мультик'}]},
+ {name:'Математика',qs:[
+  {q:'Что тяжелее: килограмм ваты или килограмм железа?',a:'Одинаково',n:'И то и другое весит ровно 1 килограмм.'},
+  {q:'У отца шесть сыновей, и у каждого сына есть одна сестра. Сколько всего детей у отца?',a:'7',n:'Сестра одна на всех братьев.'},
+  {q:'Три кошки за три минуты ловят трёх мышек. Сколько кошек понадобится, чтобы поймать 100 мышек за 100 минут?',a:'3 кошки',n:'Каждая кошка ловит одну мышку за 3 минуты — значит, три кошки за 100 минут поймают 100 мышек.'}]},
+ {name:'Литература по-современному',qs:[
+  {q:'Типичный столичный мажор проигрывается в карты и застревает в уездном городке без копейки. Местные чиновники принимают его за крутого проверяющего из Петербурга и начинают массово заносить ему взятки, а он и не думает их переубеждать. Назовите фамилию этого афериста поневоле, произведение и автора.',a:'Хлестаков. Н. В. Гоголь, «Ревизор»',n:'Иван Александрович Хлестаков.'},
+  {q:'Молодой дворянин из-за ссоры отца с токсичным соседом лишается наследства и уходит в криминал. Он собирает банду, грабит только богатых, а чтобы втереться в доверие к дочери врага, устраивается в его дом учителем французского под фейковым именем. Назовите фамилию этого «Робин Гуда», произведение и автора.',a:'Дубровский. А. С. Пушкин, «Дубровский»',n:'Владимир Дубровский.'},
+  {q:'Герой ещё по дороге на службу в крепость дарит незнакомому бродяге свой заячий тулупчик. Позже выясняется, что «бродяга» — лидер масштабного восстания, и такой «кэшбэк» добротой спасает герою жизнь. Как звали того, кто получил тулупчик? Назовите произведение и автора.',a:'Емельян Пугачёв. А. С. Пушкин, «Капитанская дочка»'}]},
+ {name:'Наука и техника',qs:[
+  {q:'Изначально эта игра называлась «Cave Game» — «Пещерная игра» — и была создана всего за шесть дней шведским программистом Маркусом Перссоном. Сегодня это самая продаваемая игра в истории. О какой игре речь?',a:'Minecraft'},
+  {q:'Эту крошечную живую «фабрику» не увидеть без микроскопа, но она есть внутри каждого из нас. В ней хранится вся «инструкция по сборке» организма — молекула ДНК. Это слово используют и в играх, и в зоопарках, а в биологии так называют главную структурную единицу всего живого. Что это?',a:'Клетка',n:'В играх «клетка» — один квадратный или шестиугольный сегмент игрового поля.'},
+  {q:'В 1947 году инженеры Гарвардского университета нашли причину сбоя огромного компьютера Mark II — обычного мотылька, застрявшего между контактами реле. Они вклеили его в рабочий журнал с подписью «Первый реальный случай…». Какое слово из трёх букв, привычное любому геймеру и программисту, появилось благодаря этому?',a:'Баг',n:'От английского bug — жук, насекомое.'}]},
+ {name:'История и мир',qs:[
+  {q:'Эта страна занимает целый материк, а этих животных там живёт больше, чем людей. Столица государства — вовсе не Сидней и не Мельбурн, как думают многие. Назовите страну, её настоящую столицу и животных.',a:'Австралия, Канберра, кенгуру'},
+  {q:'Этот сказочный предмет обладал тремя редкими по тем временам опциями: голосовым интерфейсом, аналитикой в реальном времени и абсолютной неспособностью льстить начальству. За свою честность он в итоге и поплатился — владелица его разбила. Назовите этот предмет.',a:'Волшебное зеркальце',n:'Из «Сказки о мёртвой царевне и о семи богатырях» А. С. Пушкина: «Свет мой, зеркальце! скажи…»'},
+  {q:'На этих фотографиях мы скрыли известного персонажа. По указу Елизаветы Петровны в 1745 году его сородичей — 30 самых крупных и ловких — привезли из Казани в Петербург ловить мышей и даже зачислили в лейб-гвардию на особое довольствие. На фото 1 — его памятник в Казани, на фото 2 — памятник в Петербурге, посвящённый его собратьям, пережившим блокаду. Кого мы скрыли?',a:'Кота (Казанского кота)',n:'Фото 1 — памятник Коту Казанскому. Фото 2 — памятник кошкам блокадного Ленинграда. Потомки казанских котов до сих пор «служат» в подвалах Эрмитажа.',
+   cats:[{src:'kot-kazan.jpg',c:[18,44,66,34]},{src:'kot-blokada.jpg',c:[28,30,36,28]}],k:'фото'}]}
+];
+const RESERVE=[
+ {q:'Назовите самый короткий по написанию месяц в английском языке.',a:'May — всего 3 буквы'},
+ {q:'Согласно легенде, в 1745 году Елизавета Петровна распорядилась привезти в Петербург 30 особых «специалистов» из Казани, которые избавили дворец от серьёзной проблемы. Их потомки служат там же до сих пор — в подвалах известного на весь мир музея. Какого?',a:'Эрмитаж'},
+ {q:'В XVIII веке по указу Елизаветы Петровны в лейб-гвардию на особое довольствие зачислили три десятка выходцев из Казани. Попасть на службу могли только самые крупные, ловкие и «кладеные» кандидаты. О ком речь?',a:'О казанских котах'},
+ {q:'В одной сказке XIX века описан прототип голосового помощника. Правда, он отвечал лишь на один вопрос — о рейтинге привлекательности, а после неудачного «обновления данных» владелица разбила гаджет. О каком предмете речь?',a:'Зеркальце царицы (А. С. Пушкин)'},
+ {q:'Что можно увидеть с закрытыми глазами?',a:'Сон'},
+ {q:'Сколько будет, если 100 разделить на половину?',a:'200',n:'Делим на 1/2 — значит, умножаем на 2.'}
+];
+const COLS=[1,2,3];
+let S;const KEY='mozgoboynya-v1';
+const fresh=()=>({teams:['Команда 1','Команда 2','Команда 3'].map(n=>({n,s:0})),done:{}});
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+function render(){
+  const max=Math.max(...S.teams.map(t=>t.s));
+  $('score').innerHTML=S.teams.map((t,i)=>`<div class="team ${t.s>0&&t.s===max?'lead':''}"><span class="nm">${esc(t.n)}</span><b>${t.s}</b><span class="adj"><button data-adj="${i}" data-d="-1" aria-label="минус балл">−</button><button data-adj="${i}" data-d="1" aria-label="плюс балл">+</button></span></div>`).join('');
+  $('board').innerHTML=THEMES.map((th,ti)=>`<div class="th">${esc(th.name)}</div>`+th.qs.map((q,vi)=>{
+    const id=ti*3+vi+1,d=S.done[id];
+    return d?`<button class="cell used" data-q="${id}"><small>№${id}</small>${d.t===-1?'никто':esc(S.teams[d.t]?.n||'')}</button>`
+      :`<button class="cell ${q.k?'media':''}" data-k="${q.k||''}" data-q="${id}" aria-label="${esc(th.name)} за ${COLS[vi]}"><small>№${id}</small>${COLS[vi]}</button>`}).join('')).join('');
+  save();
+}
+
+let cur=null,tm=null,left=0;
+function openQ(id){
+  const ti=Math.floor((id-1)/3),vi=(id-1)%3,th=THEMES[ti],q=th.qs[vi],v=COLS[vi];
+  cur={id,v};left=v===3?60:30;stopT();
+  let media='';
+  if(q.img)media=q.img.map(s=>`<img src="${M+s}" alt="Картинка к вопросу">`).join('');
+  if(q.video)media=`<video src="${M+q.video}" controls playsinline preload="auto"></video>`;
+  if(q.cats)media=q.cats.map((p,i)=>`<div class="ph"><img src="${M+p.src}" alt="Фото ${i+1}"><i style="left:${p.c[0]}%;top:${p.c[1]}%;width:${p.c[2]}%;height:${p.c[3]}%">?</i></div>`).join('');
+  const was=S.done[id];
+  $('qbox').className='q'+(was?' shown':'');
+  $('qbox').innerHTML=`
+   <div class="qhead"><div class="row"><span class="tag">№${id}</span><span class="tag">${esc(th.name)}</span><span class="tag">${v} ${v===1?'балл':'балла'}</span></div>
+     <div class="row"><span class="timer" id="tt">${left}</span><button class="dark" id="tgo">Старт</button><button class="ghost" style="color:inherit;background:#8883" id="tx" aria-label="Закрыть">✕</button></div></div>
+   <div class="qtext">${esc(q.q)}</div>
+   ${media?`<div class="media-box">${media}</div>`:''}
+   <div class="ans"><h3>${esc(q.a)}</h3>${q.n?`<p>${esc(q.n)}</p>`:''}</div>
+   <div class="row"><button class="lime" id="tshow">Показать ответ</button></div>
+   <div class="row award"><span class="lbl">Баллы получает:</span>${S.teams.map((t,i)=>`<button data-win="${i}">${esc(t.n)} +${v}</button>`).join('')}<button class="none" data-win="-1">Никто</button></div>`;
+  $('dq').showModal();
+}
+function tick(){left--;const t=$('tt');if(!t)return stopT();t.textContent=left;t.classList.toggle('low',left<=10);if(left<=0){stopT();t.textContent='Время!'}}
+function stopT(){clearInterval(tm);tm=null;const b=$('tgo');if(b)b.textContent='Старт'}
+function toggleT(){if(tm)return stopT();if(left<=0)return;tm=setInterval(tick,1000);$('tgo').textContent='Пауза'}
+function award(t){
+  const prev=S.done[cur.id];
+  if(prev&&prev.t>=0&&S.teams[prev.t])S.teams[prev.t].s-=cur.v;
+  S.done[cur.id]={t};if(t>=0)S.teams[t].s+=cur.v;
+  closeQ();render();
+  if(Object.keys(S.done).length===THEMES.length*3)showEnd();
+}
+function closeQ(){stopT();const vd=$('qbox').querySelector('video');if(vd)vd.pause();$('dq').close()}
+
+function showEnd(){
+  const r=[...S.teams].sort((a,b)=>b.s-a.s),tie=r.length>1&&r[0].s===r[1].s;
+  $('endbox').innerHTML=`<h2 class="win">${tie?'Ничья!':'Победа: '+esc(r[0].n)}</h2>
+   <p>${tie?'Перестрелка: возьмите вопрос из «Запасных» — кто первым ответит верно, тот и победил.':'Поздравляем! Мозги побиты, баллы посчитаны.'}</p>
+   <ol>${r.map(t=>`<li><b>${esc(t.n)}</b> — ${t.s}</li>`).join('')}</ol>
+   <div class="row"><button class="lime" data-close>К полю</button></div>`;
+  $('dend').showModal();
+}
+
+function setupList(){
+  $('tlist').innerHTML=S.teams.map((t,i)=>`<div><input id="tn${i}" value="${esc(t.n)}" aria-label="Название команды ${i+1}"><button class="ghost" style="background:#8883;color:inherit" data-del="${i}" ${S.teams.length<=2?'disabled':''} aria-label="Удалить">✕</button></div>`).join('');
+}
+function readTeams(){S.teams.forEach((t,i)=>{const e=$('tn'+i);if(e&&e.value.trim())t.n=e.value.trim()})}
+
+$('reslist').innerHTML=RESERVE.map(r=>`<div class="res"><details><summary>${esc(r.q)}</summary><p><b>${esc(r.a)}</b>${r.n?' — '+esc(r.n):''}</p></details></div>`).join('');
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.q)return openQ(+b.dataset.q);
+  if(b.dataset.adj){S.teams[+b.dataset.adj].s+=+b.dataset.d;return render()}
+  if(b.dataset.win)return award(+b.dataset.win);
+  if(b.dataset.del){readTeams();S.teams.splice(+b.dataset.del,1);for(const k in S.done){const t=S.done[k].t,d=+b.dataset.del;if(t===d)S.done[k].t=-1;else if(t>d)S.done[k].t=t-1}return setupList()}
+  if('close' in b.dataset)return b.closest('dialog').close();
+  switch(b.id){
+    case 'tgo':return toggleT();
+    case 'tx':return closeQ();
+    case 'tshow':stopT();return $('qbox').classList.add('shown');
+    case 'bRules':return $('drules').showModal();
+    case 'bReserve':return $('dres').showModal();
+    case 'bTeams':setupList();return $('dsetup').showModal();
+    case 'tAdd':readTeams();if(S.teams.length<6)S.teams.push({n:'Команда '+(S.teams.length+1),s:0});return setupList();
+    case 'tOk':readTeams();$('dsetup').close();return render();
+    case 'bNew':{const n=S.teams.map(t=>t.n);S={teams:n.map(n=>({n,s:0})),done:{}};render();setupList();return $('dsetup').showModal()}
+  }
+});
+$('dq').addEventListener('close',()=>{stopT();const vd=$('qbox').querySelector('video');if(vd)vd.pause()});
+$('dsetup').addEventListener('close',()=>{readTeams();render()});
+document.addEventListener('keydown',e=>{if($('dq').open&&e.code==='Space'&&!/INPUT|VIDEO|BUTTON/.test(e.target.tagName)){e.preventDefault();toggleT()}});
+
+function start(d){
+  S=d&&d.teams?d:null;
+  if(!S)try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!S||!S.teams)S=fresh();
+  render();
+  if(!d?.teams&&!Object.keys(S.done).length&&S.teams.every(t=>!t.s)){setupList();$('dsetup').showModal()}
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

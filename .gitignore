@@ -1,0 +1,6 @@
+# Собранная игра и PDF — получаются командой `python3 build.py`
+dist/
+*.bak.html
+__pycache__/
+node_modules/
+.env
